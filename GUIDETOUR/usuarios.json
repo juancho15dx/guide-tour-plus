@@ -1,0 +1,36 @@
+{
+    "jua@gmail.com": {
+        "nombre": "pedro",
+        "apellidos": "COLON MARTINEZ",
+        "correo": "jua@gmail.com",
+        "cedula": "xaxax",
+        "cursos": {
+            "1": true
+        }
+    },
+    "juancolon306@gmail.com": {
+        "nombre": "Juan",
+        "apellidos": "david",
+        "correo": "juancolon306@gmail.com",
+        "cedula": "1005679123",
+        "cursos": {
+            "1": true,
+            "guia-turistico": true,
+            "atencion-al-cliente-turistico": true
+        }
+    },
+    "juancolon36@gmail.com": {
+        "nombre": "JUAN DAVID COLON MARTINEZ",
+        "apellidos": "COLON MARTINEZ",
+        "correo": "juancolon36@gmail.com",
+        "cedula": "1006790403",
+        "cursos": {}
+    },
+    "ncq@gmail.com": {
+        "nombre": "nc",
+        "apellidos": "nc",
+        "correo": "ncq@gmail.com",
+        "cedula": "12345",
+        "cursos": {}
+    }
+}

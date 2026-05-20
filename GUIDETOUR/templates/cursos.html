@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Cursos - GuideTourBot</title>
+
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.4/aos.css" rel="stylesheet">
+
+  <style>
+    :root{
+      --primary:#3b82f6;
+      --accent:#f59e0b;
+      --success:#10b981;
+      --muted:#6b7280;
+      --card-bg:#ffffff;
+    }
+
+    body{
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg,#eef2ff,#ffffff);
+      color: #1f2937;
+    }
+
+    .page-header{
+      text-align:center;
+      padding:2.5rem 1rem;
+      margin-bottom:1.5rem;
+    }
+    .page-header h1{
+      font-family: 'Playfair Display', serif;
+      font-size:2.6rem;
+    }
+    .page-header p{ color:var(--muted); }
+
+    .course-card{
+      border-radius: 1rem;
+      background: var(--card-bg);
+      overflow: hidden;
+      border:1px solid #e6edf7;
+      transition: transform .25s ease;
+    }
+    .course-card:hover{
+      transform: translateY(-8px);
+      box-shadow: 0 12px 30px rgba(15,23,42,0.08);
+    }
+
+    .course-img{
+      width:100%;
+      height:190px;
+      object-fit:cover;
+    }
+
+    .progress{
+      height:12px;
+      background:#eef2ff;
+      border-radius:999px;
+    }
+    .progress-bar{
+      background:var(--primary);
+      transition:.4s;
+    }
+
+    .badge-completed{
+      background:var(--success);
+      color:white;
+      font-size:.75rem;
+      padding:.35rem .6rem;
+      border-radius:999px;
+      font-weight:600;
+    }
+
+    .btn-open{ background:var(--success); color:white; border:none; }
+    .btn-advance{ background:var(--primary); color:white; border:none; }
+    .btn-cert{ background:var(--accent); border:none; color:#111; font-weight:600; }
+
+    /* PRINT */
+    #printHeader{ display:none; padding:1rem; }
+    #printHeader img{ height:60px; }
+
+    @media print{
+      #printHeader{ display:flex !important; gap:1rem; }
+      header, footer, button, a.btn{ display:none !important; }
+      .course-img{ display:none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER IMPRESIÓN -->
+<div id="printHeader">
+    <img src="{{ url_for('static', filename='logo.png') }}" alt="logo">
+    <div>
+        {% if usuario is defined %}
+        <div>Nombre: {{ usuario.get('nombre','') }} {{ usuario.get('apellidos','') }}</div>
+        <div>Cédula: {{ usuario.get('cedula','') }}</div>
+        {% else %}
+        <div>Nombre: —</div>
+        <div>Cédula: —</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="container">
+    <div class="page-header">
+      <h1 data-aos="zoom-in">🎓 Cursos Turísticos</h1>
+      <p data-aos="fade-up">Completa los cursos y descarga tu certificado al llegar al 100%.</p>
+
+      <a href="/" class="btn btn-light">← Volver al inicio</a>
+      <a href="/logout" class="btn btn-outline-secondary ms-2">Cerrar sesión</a>
+    </div>
+
+    <div class="row g-4" id="coursesContainer"></div>
+</div>
+
+<footer class="text-center mt-5 mb-4 text-muted">
+    © 2025 GuideTourBot · Fundación Turística
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.4/aos.js"></script>
+<script>AOS.init({duration:700, once:true});</script>
+
+<script>
+/* ======================================================
+   1. CARGA DE CURSOS DESDE FLASK (SLUGS)
+====================================================== */
+let cursos = [
+{% for c in cursos %}
+{
+    slug: "{{ c }}",
+    nombre: "{{ c.replace('-', ' ').title() }}",
+    descripcion: "",
+    imagen: "/static/imagenescurso/{{ c }}.jpg",
+    pdf: "/static/pdfcursos/{{ c }}.pdf"
+}{% if not loop.last %},{% endif %}
+{% endfor %}
+];
+
+/* ======================================================
+   2. DESCRIPCIONES POR DEFECTO
+====================================================== */
+const descripcionMap = {
+  "guia-turistico":"Aprende historia, narrativa y manejo de grupos turísticos.",
+  "primeros-auxilios-basicos":"Técnicas para responder emergencias.",
+  "atencion-al-cliente-turistico":"Comunicación y servicio al turista.",
+  "patrimonio-cultural":"Patrimonio material e inmaterial de Cartagena.",
+  "servicio-al-turista":"Buenas prácticas en logística y atención.",
+  "ingles-basico-para-turismo":"Vocabulario esencial para turistas extranjeros."
+};
+
+cursos = cursos.map(c => {
+  if(!c.descripcion || c.descripcion.trim()===""){
+    c.descripcion = descripcionMap[c.slug] || "";
+  }
+  return c;
+});
+
+/* ======================================================
+   3. PROGRESO (LOCALSTORAGE)
+====================================================== */
+function getProgress(slug){
+  return parseInt(localStorage.getItem("curso_" + slug)) || 0;
+}
+function setProgress(slug,val){
+  localStorage.setItem("curso_" + slug, val);
+}
+
+/* ======================================================
+   4. RENDER DE TARJETAS
+====================================================== */
+function renderCursos(){
+  const container = document.getElementById("coursesContainer");
+  container.innerHTML = "";
+
+  cursos.forEach((c,idx) => {
+    const prog = getProgress(c.slug);
+    const full = prog === 100;
+
+    container.insertAdjacentHTML("beforeend",`
+      <div class="col-md-6 col-lg-4" data-aos="fade-up" data-aos-delay="${idx*70}">
+        <div class="course-card shadow-sm">
+          <img src="${c.imagen}" class="course-img" onerror="this.src='/static/imagenescurso/placeholder.jpg'">
+          <div class="p-3">
+            <div class="d-flex justify-content-between">
+              <h5>${c.nombre}</h5>
+              ${full ? `<span class="badge-completed">Completado</span>` : ""}
+            </div>
+            <p class="text-muted">${c.descripcion}</p>
+
+            <div class="progress mb-2">
+              <div id="bar-${c.slug}" class="progress-bar" style="width:${prog}%"></div>
+            </div>
+            <small id="txt-${c.slug}" class="text-primary fw-bold">${prog}% completado</small>
+
+            <div class="mt-3 d-flex gap-2">
+              <a href="${c.pdf}" target="_blank" class="btn btn-open btn-sm">📄 Abrir PDF</a>
+              <button class="btn btn-advance btn-sm" onclick="avance('${c.slug}')">➕ Avanzar</button>
+              <a href="/certificado/${c.slug}" id="cert-${c.slug}" class="btn btn-cert btn-sm" style="display:${full?'inline-block':'none'};">🎓 Certificado</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+  });
+}
+
+/* ======================================================
+   5. AVANZAR
+====================================================== */
+function avance(slug){
+  let p = getProgress(slug);
+  if(p >= 100) return;
+  p += 20;
+  if(p > 100) p = 100;
+  setProgress(slug,p);
+
+  document.getElementById(`bar-${slug}`).style.width = p+"%";
+  document.getElementById(`txt-${slug}`).innerText = p+"% completado";
+
+  if(p === 100){
+    document.getElementById(`cert-${slug}`).style.display = "inline-block";
+  }
+}
+
+renderCursos();
+</script>
+
+</body>
+</html>
